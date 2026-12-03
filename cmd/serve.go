@@ -72,9 +72,6 @@ func serveE(_ *cobra.Command, _ []string) error {
 		jwtlib.Module,
 		middleware.HealthModule,
 
-		// Feature Modules (module/<feature-name>)
-		// Register domain modules here as they are implemented.
-
 		// Multi-source Configuration Setup
 		fx.Supply(
 			fx.Annotated{
