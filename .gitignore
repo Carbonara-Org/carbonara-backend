@@ -1,0 +1,30 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/app
+/carbonara-backend
+
+# Test & coverage
+*.test
+*.out
+coverage.txt
+
+# Local configuration & secrets
+.env
+.env.*
+config/config.json
+
+# Local uploaded files (keep directory placeholders)
+storage/uploads/*
+!storage/uploads/.gitkeep
+storage/default/*
+!storage/default/.gitkeep
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

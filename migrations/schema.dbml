@@ -1,0 +1,8 @@
+// Carbonara Database Schema (DBML)
+// Dokumentasikan tabel, enum, dan relasi di sini sebagai Schema-as-Code
+// sebelum membuat file migrasi pasangan `migrations/<timestamp>_<name>.up.sql` & `.down.sql`.
+
+Project carbonara {
+  database_type: 'PostgreSQL'
+  Note: 'Carbonara Backend Database Schema'
+}

@@ -1,0 +1,116 @@
+name: Deploy Backend (Go)
+
+on:
+    push:
+        branches:
+            - main
+            - production
+
+jobs:
+    build-and-deploy:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            # 1. Determine Environment from Branch
+            - name: Set Environment Variables
+              run: |
+                  if [ "${{ github.ref_name }}" = "production" ]; then
+                    echo "TARGET_DIR=/www/wwwroot/prod_carbonara/carbonara_backend" >> $GITHUB_ENV
+                    echo "PM2_NAME=prod-carbonara-backend" >> $GITHUB_ENV
+                    echo "RUN_SEED=false" >> $GITHUB_ENV
+                  else
+                    echo "TARGET_DIR=/www/wwwroot/staging_carbonara/carbonara_backend" >> $GITHUB_ENV
+                    echo "PM2_NAME=staging-carbonara-backend" >> $GITHUB_ENV
+                    echo "RUN_SEED=true" >> $GITHUB_ENV
+                  fi
+
+            # 2. Setup Go Compiler (go.mod is the source of truth)
+            - name: Setup Go
+              uses: actions/setup-go@v5
+              with:
+                  go-version-file: go.mod
+                  cache: true
+
+            # 3. Regenerate OpenAPI from annotations before compiling
+            - name: Regenerate OpenAPI
+              run: |
+                  go install github.com/swaggo/swag/cmd/swag@v1.16.6
+                  "$(go env GOPATH)/bin/swag" init \
+                    -g cmd/serve.go \
+                    --parseDependency \
+                    --parseInternal \
+                    -o docs \
+                    --outputTypes go,json,yaml
+                  go run ./tools/swaggerpost
+
+            # 4. Build Static Linux Binary
+            - name: Build Static Go Binary
+              run: |
+                  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-w -s -extldflags '-static'" -o app main.go
+
+            # 5. Copy Binary, Migrations, and Seeders to Server
+            - name: Copy Files via SSH
+              uses: appleboy/scp-action@v0.1.7
+              with:
+                  host: ${{ secrets.SERVER_HOST }}
+                  username: ${{ secrets.SERVER_USER }}
+                  key: ${{ secrets.SERVER_SSH_KEY }}
+                  port: ${{ secrets.SERVER_PORT || 22 }}
+                  source: "app,migrations/**,seeders/**"
+                  target: "${{ env.TARGET_DIR }}"
+
+            # 6. Run Migrations and Restart PM2 via SSH
+            - name: Run Migrations and Restart PM2 via SSH
+              uses: appleboy/ssh-action@v1.0.3
+              with:
+                  host: ${{ secrets.SERVER_HOST }}
+                  username: ${{ secrets.SERVER_USER }}
+                  key: ${{ secrets.SERVER_SSH_KEY }}
+                  port: ${{ secrets.SERVER_PORT || 22 }}
+                  script_stop: true
+                  script: |
+                      cd ${{ env.TARGET_DIR }}
+                      chmod +x app
+
+                      export $(grep -v '^#' .env | xargs)
+
+                      SYSTEM_TZ=$(cat /etc/timezone 2>/dev/null || true)
+                      if [ -z "$SYSTEM_TZ" ] || [ ! -e "/usr/share/zoneinfo/$SYSTEM_TZ" ]; then
+                        SYSTEM_TZ="Asia/Jakarta"
+                      fi
+                      export TZ=${SYSTEM_TZ}
+                      echo "Using TZ=${TZ}"
+
+                      ./app migrate
+
+                      if command -v psql > /dev/null 2>&1; then
+                        PSQL_DB="${POSTGRES_DB:-carbonara}"
+                        PSQL_HOST="${POSTGRES_HOST:-127.0.0.1}"
+                        PSQL_PORT="${POSTGRES_PORT:-5432}"
+                        PSQL_USER="${POSTGRES_USER:-postgres}"
+
+                        PGPASSWORD="${POSTGRES_PASSWORD:-${APP_POSTGRES_PASSWORD:-}}" \
+                          psql -h "$PSQL_HOST" -p "$PSQL_PORT" -U "$PSQL_USER" -d "$PSQL_DB" \
+                               -c "ALTER DATABASE $PSQL_DB SET timezone TO '${SYSTEM_TZ}';" \
+                          || echo "WARN: could not set database timezone"
+
+                        if [ "${{ env.RUN_SEED }}" = "true" ] && [ -f "seeders/runall.sql" ]; then
+                          echo "Running seeders (psql)..."
+                          cd seeders
+                          PGPASSWORD="${POSTGRES_PASSWORD:-${APP_POSTGRES_PASSWORD:-}}" \
+                            psql -h "$PSQL_HOST" -p "$PSQL_PORT" -U "$PSQL_USER" -d "$PSQL_DB" \
+                                 -v ON_ERROR_STOP=1 -f runall.sql
+                          cd ..
+                        fi
+                      fi
+
+                      pm2 delete ${{ env.PM2_NAME }} > /dev/null 2>&1 || true
+                      TZ=${SYSTEM_TZ} pm2 start "./app serve" --name "${{ env.PM2_NAME }}"
+                      pm2 save
+
+                      PID=$(pm2 pid ${{ env.PM2_NAME }} 2>/dev/null | head -1)
+                      if [ -n "$PID" ] && [ "$PID" != "0" ]; then
+                        PROC_TZ=$(tr '\0' '\n' < "/proc/$PID/environ" 2>/dev/null | sed -n 's/^TZ=//p')
+                        echo "Process TZ=${PROC_TZ:-<unset>}"
+                      fi

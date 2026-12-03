@@ -1,0 +1,28 @@
+{
+  "basePath": "/",
+  "info": {
+    "contact": {},
+    "description": "API Documentation for Carbonara Backend Service",
+    "license": {
+      "name": "Apache 2.0",
+      "url": "http://www.apache.org/licenses/LICENSE-2.0.html"
+    },
+    "termsOfService": "http://swagger.io/terms/",
+    "title": "Carbonara API",
+    "version": "1.0"
+  },
+  "paths": {},
+  "schemes": [
+    "http",
+    "https"
+  ],
+  "securityDefinitions": {
+    "ApiKeyAuth": {
+      "description": "Format pengisian: \"Bearer \u003ctoken_anda\u003e\"",
+      "in": "header",
+      "name": "Authorization",
+      "type": "apiKey"
+    }
+  },
+  "swagger": "2.0"
+}

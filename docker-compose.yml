@@ -1,0 +1,86 @@
+services:
+    app:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        container_name: carbonara_backend
+        ports:
+            - "8080:8080"
+        depends_on:
+            db:
+                condition: service_healthy
+            redis:
+                condition: service_started
+            rabbitmq:
+                condition: service_started
+        volumes:
+            - ./config/config.json:/app/config/config.json
+            - ./storage:/app/storage
+            - ./migrations:/app/migrations
+            - ./seeders:/app/seeders
+        environment:
+            # Explicit timezone for CGO-disabled Go binary
+            - TZ=Asia/Jakarta
+            - APP_POSTGRES_HOST=db
+            - APP_POSTGRES_USER=postgres
+            - APP_POSTGRES_USERNAME=postgres
+            - APP_POSTGRES_PASSWORD=postgres
+            - APP_POSTGRES_DB=carbonara
+            - APP_POSTGRES_DATABASE=carbonara
+            - APP_POSTGRES_PORT=5432
+            - APP_POSTGRES_SSLMODE=disable
+            - POSTGRES_HOST=db
+            - POSTGRES_USER=postgres
+            - POSTGRES_PASSWORD=postgres
+            - POSTGRES_DB=carbonara
+            - POSTGRES_PORT=5432
+            - POSTGRES_SSLMODE=disable
+            - APP_REDIS_ADDRESS=redis:6379
+            - APP_RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
+        restart: unless-stopped
+
+    db:
+        image: postgres:15-alpine
+        container_name: carbonara_postgres
+        command:
+            - postgres
+            - -c
+            - timezone=Asia/Jakarta
+            - -c
+            - log_timezone=Asia/Jakarta
+        ports:
+            - "54320:5432"
+        environment:
+            TZ: Asia/Jakarta
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: postgres
+            POSTGRES_DB: carbonara
+        volumes:
+            - pgdata:/var/lib/postgresql/data
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U postgres -d carbonara"]
+            interval: 5s
+            timeout: 5s
+            retries: 5
+        restart: unless-stopped
+
+    redis:
+        image: redis:7-alpine
+        container_name: carbonara_redis
+        ports:
+            - "63790:6379"
+        volumes:
+            - redisdata:/data
+        restart: unless-stopped
+
+    rabbitmq:
+        image: rabbitmq:3-management-alpine
+        container_name: carbonara_rabbitmq
+        ports:
+            - "5672:5672"
+            - "15672:15672"
+        restart: unless-stopped
+
+volumes:
+    pgdata:
+    redisdata:
