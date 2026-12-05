@@ -1,6 +1,6 @@
 # Carbonara Backend
 
-Fondasi backend Go berbasis **Modular Monolith + Clean Architecture** dengan Uber Fx, Fiber v3, PostgreSQL (`pgx/v5`), Redis (`go-redis/v9`), RabbitMQ (`amqp091-go`), OpenTelemetry, dan OpenAPI/Swagger.
+Fondasi backend Go berbasis **Modular Monolith + Clean Architecture** dengan Uber Fx, Fiber v3, PostgreSQL (`pgx/v5`), RabbitMQ (`amqp091-go`), OpenTelemetry, dan OpenAPI/Swagger.
 
 ## Quick Start
 
@@ -26,14 +26,14 @@ go run main.go serve     # jalankan HTTP server (port 8080)
 
 ## Endpoint Operasional Bawaan
 - `GET /health/livez` — Liveness probe
-- `GET /health/readyz` — Readiness probe (cek koneksi PostgreSQL & Redis)
+- `GET /health/readyz` — Readiness probe (cek koneksi PostgreSQL)
 - `GET /swagger` / `GET /api/swagger` — Swagger UI (aktif saat `environment` = `dev`/`development`)
 - `GET /swagger/doc.json` — Embedded OpenAPI spec (diproses oleh `tools/swaggerpost`)
 - `POST /storage/upload` & `GET /storage/*` — Upload & akses berkas (pluggable storage: local, S3, GCS, Azure Blob, Cloudinary)
 
 ## Perintah Umum (`Makefile` — Linux/macOS/WSL2)
 - `make setup` — salin `config/config.example.json` ke `config/config.json`
-- `make up` / `make down` / `make restart` — kelola stack Docker Compose (`app`, `db`, `redis`, `rabbitmq`)
+- `make up` / `make down` / `make restart` — kelola stack Docker Compose (`app`, `db`, `rabbitmq`)
 - `make migrate` — jalankan migrasi SQL (`migrations/*.up.sql`)
 - `make seed` — jalankan seeder SQL idempoten (`seeders/runall.sql`)
 - `make swag` — regenerasi OpenAPI + jalankan `tools/swaggerpost`
@@ -60,11 +60,11 @@ docker compose logs -f app
 Untuk menghentikan atau membersihkan container & volume:
 ```powershell
 docker compose down      # stop & hapus container
-docker compose down -v   # stop & hapus container beserta volume database/redis
+docker compose down -v   # stop & hapus container beserta volume database
 ```
 
 ### 3. Jalankan Secara Lokal (Go)
-Pastikan PostgreSQL (dan Redis/RabbitMQ jika diaktifkan di `config/config.json`) sudah berjalan:
+Pastikan PostgreSQL (dan RabbitMQ jika diaktifkan di `config/config.json`) sudah berjalan:
 ```powershell
 go mod tidy
 go run main.go migrate   # jalankan migrasi SQL di migrations/

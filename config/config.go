@@ -6,7 +6,6 @@ import (
 	"carbonara-backend/framework/fiber"
 	"carbonara-backend/framework/otel"
 	"carbonara-backend/framework/postgres"
-	"carbonara-backend/framework/redis"
 	"carbonara-backend/libraries/consumer"
 	jwtlib "carbonara-backend/libraries/jwt"
 	"carbonara-backend/libraries/storage"
@@ -15,7 +14,6 @@ import (
 type ApplicationConfig struct {
 	AppConfig InternalAppConfig `config:",squash"`
 	Postgres  postgres.Config   `config:",squash"`
-	Redis     redis.Config      `config:",squash"`
 	RabbitMQ  bunnymq.Config    `config:",squash"`
 	Fiber     fiber.Config      `config:",squash"`
 	Consumer  consumer.Config   `config:",squash"`
@@ -32,10 +30,6 @@ type InternalAppConfig struct {
 
 func Postgres(app *ApplicationConfig) *postgres.Config {
 	return &app.Postgres
-}
-
-func Redis(app *ApplicationConfig) *redis.Config {
-	return &app.Redis
 }
 
 func RabbitMQ(app *ApplicationConfig) *bunnymq.Config {

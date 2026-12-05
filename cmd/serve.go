@@ -16,7 +16,6 @@ import (
 	"carbonara-backend/framework/fiber"
 	// "carbonara-backend/framework/otel"
 	"carbonara-backend/framework/postgres"
-	"carbonara-backend/framework/redis"
 	apperrors "carbonara-backend/libraries/errors"
 	"carbonara-backend/libraries/helper"
 	jwtlib "carbonara-backend/libraries/jwt"
@@ -63,7 +62,6 @@ func serveE(_ *cobra.Command, _ []string) error {
 		fiber.Module,
 		// otel.Module, // Uncomment when OpenTelemetry collector/exporter is enabled
 		postgres.Module,
-		redis.Module,
 		bunnymq.Module,
 
 		// Shared Library Modules
@@ -100,7 +98,6 @@ func serveE(_ *cobra.Command, _ []string) error {
 		fx.Provide(
 			config.ProvideConfig[internalConfig.ApplicationConfig](),
 			internalConfig.Postgres,
-			internalConfig.Redis,
 			internalConfig.RabbitMQ,
 			internalConfig.Fiber,
 			internalConfig.Otel,

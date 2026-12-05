@@ -11,7 +11,6 @@ This framework provides a set of reusable modules for common infrastructure comp
 - **Config**: Flexible configuration loading.
 - **Fiber**: High-performance URI web server with production middleware.
 - **PostgreSQL**: Connection pooling via `pgxpool` with HA support.
-- **Redis**: Universal client support (Standalone/Sentinel/Cluster).
 - **RabbitMQ**: AMQP wrapper with automatic connection recovery.
 
 ## Installation
@@ -34,13 +33,11 @@ import (
     "carbonara-backend/framework/config"
     "carbonara-backend/framework/fiber"
     "carbonara-backend/framework/postgres"
-    "carbonara-backend/framework/redis"
 )
 
 // Define your application config (maps to environment variables)
 type AppConfig struct {
     Postgres postgres.Config `config:",squash"`
-    Redis    redis.Config    `config:",squash"`
     RabbitMQ bunnymq.Config  `config:",squash"`
     Fiber    fiber.Config    `config:",squash"`
 }
@@ -50,7 +47,6 @@ func main() {
         // 1. Provide Framework Modules
         config.Module,
         postgres.Module,
-        redis.Module,
         bunnymq.Module,
         fiber.Module,
 
@@ -66,7 +62,6 @@ func main() {
             config.ProvideConfig[AppConfig](),
             // Extract sub-configs for modules
             func(cfg *AppConfig) *postgres.Config { return &cfg.Postgres },
-            func(cfg *AppConfig) *redis.Config { return &cfg.Redis },
             func(cfg *AppConfig) *bunnymq.Config { return &cfg.RabbitMQ },
             func(cfg *AppConfig) *fiber.Config { return &cfg.Fiber },
         ),
@@ -90,14 +85,6 @@ The framework uses struct tags `config:"..."` to map values. Below are the envir
 | :--- | :--- | :--- |
 | `URL` | `APP_POSTGRES_URL` | Connection string. Supports multiple hosts for HA.<br>`postgres://u:p@host1,host2/db?target_session_attrs=read-write` |
 
-### Redis Module
-| Config Field | Env Variable | Description |
-| :--- | :--- | :--- |
-| `Addresses` | `APP_REDIS_ADDRESSES` | Comma-separated list of addresses (e.g. `host1:6379,host2:6379`).<br>Used for Cluster/Sentinel. |
-| `Address` | `APP_REDIS_ADDRESS` | Single address (legacy/simple support). |
-| `Password` | `APP_REDIS_PASSWORD` | Redis password. |
-| `DB` | `APP_REDIS_DB` | Database number (default 0). |
-
 ### RabbitMQ Module
 | Config Field | Env Variable | Description |
 | :--- | :--- | :--- |
@@ -120,7 +107,7 @@ The framework uses struct tags `config:"..."` to map values. Below are the envir
 - **Fiber Production Ready**: automatically includes `Recover`, `Logger` (Zerolog), `RequestID`, `Helmet`, and `CORS` middleware. Uses `goccy/go-json` for high-performance encoding.
 - **Graceful Shutdown**: All modules hook into `fx.Lifecycle.OnStop` to close connections gracefully on SIGINT/SIGTERM.
 - **Auto-Reconnect**: RabbitMQ module manages a background reconnection loop transparently.
-- **Health Checks**: Redis and Postgres modules perform a `Ping` on startup to ensure connectivity.
+- **Health Checks**: Postgres module performs a `Ping` on startup to ensure connectivity.
 
 ---
 ## Configuration System Details

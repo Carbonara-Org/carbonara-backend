@@ -5,6 +5,7 @@ on:
         branches:
             - main
             - production
+    workflow_dispatch:
 
 jobs:
     build-and-deploy:
@@ -44,13 +45,34 @@ jobs:
                     --outputTypes go,json,yaml
                   go run ./tools/swaggerpost
 
-            # 4. Build Static Linux Binary
+            # 4. Run Unit Tests
+            - name: Run Tests
+              run: go test ./...
+
+            # 5. Build Static Linux Binary
             - name: Build Static Go Binary
               run: |
                   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-w -s -extldflags '-static'" -o app main.go
 
-            # 5. Copy Binary, Migrations, and Seeders to Server
+            # 6. Check whether VPS deployment secrets are configured
+            - name: Check Deploy Secrets
+              id: deploy_check
+              env:
+                  SERVER_HOST: ${{ secrets.SERVER_HOST }}
+                  SERVER_USER: ${{ secrets.SERVER_USER }}
+                  SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+              run: |
+                  if [ -n "$SERVER_HOST" ] && [ -n "$SERVER_USER" ] && [ -n "$SERVER_SSH_KEY" ]; then
+                    echo "enabled=true" >> "$GITHUB_OUTPUT"
+                    echo "Deploy secrets configured; proceeding with SSH deployment."
+                  else
+                    echo "enabled=false" >> "$GITHUB_OUTPUT"
+                    echo "Skipping SSH deployment: SERVER_HOST, SERVER_USER, or SERVER_SSH_KEY secret is not configured."
+                  fi
+
+            # 7. Copy Binary, Migrations, and Seeders to Server
             - name: Copy Files via SSH
+              if: steps.deploy_check.outputs.enabled == 'true'
               uses: appleboy/scp-action@v0.1.7
               with:
                   host: ${{ secrets.SERVER_HOST }}
@@ -60,8 +82,9 @@ jobs:
                   source: "app,migrations/**,seeders/**"
                   target: "${{ env.TARGET_DIR }}"
 
-            # 6. Run Migrations and Restart PM2 via SSH
+            # 8. Run Migrations and Restart PM2 via SSH
             - name: Run Migrations and Restart PM2 via SSH
+              if: steps.deploy_check.outputs.enabled == 'true'
               uses: appleboy/ssh-action@v1.0.3
               with:
                   host: ${{ secrets.SERVER_HOST }}
